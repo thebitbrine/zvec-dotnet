@@ -22,30 +22,53 @@ import tarfile
 import urllib.request
 import zipfile
 
-TAG = "v0.8.1"
+TAG = "v0.9.0"
 BASE = "https://github.com/alibaba/zvec/releases/download/" + TAG + "/"
 
 # rid -> (release asset, sha256 of the asset, library file inside lib/)
 # Bump TAG and refresh the hashes together (sha256sum of each downloaded asset).
+# Upstream also ships android-arm64 and ios archives. They are left out: .NET for
+# Android/iOS consume native code through workload-specific packaging (iOS wants a
+# signed xcframework), and nothing here builds or tests a mobile app.
 ASSETS = {
     "win-x64": (
         "zvec-sdk-windows-amd64.zip",
-        "5fdc8d9cdfa6c90002eb27d0fa790649eb837c8e44fc29b143ed6811e2fd2b0f",
+        "9133bca703ed61d2d3a1578faae12286584898c18eb4220c40d429ce399e8c19",
+        "zvec_c_api.dll",
+    ),
+    "win-arm64": (
+        "zvec-sdk-windows-arm64.zip",
+        "17200580200b9b9b3aa755f09ca53f1488f15280ef1966a2becb3a1885aeba0c",
         "zvec_c_api.dll",
     ),
     "linux-x64": (
         "zvec-sdk-linux-amd64.tar.gz",
-        "cd4e4051b9baddb65896e73f2921a21e27fbf71711bd21eaedb58affaa93d1b9",
+        "0cd86dc933617d0e7936f9119bbcba70bbe2462a840263ae97a8a65b651c1689",
         "libzvec_c_api.so",
     ),
     "linux-arm64": (
         "zvec-sdk-linux-arm64.tar.gz",
-        "12444390d1ce352c60b7b798ba6255e862255fb922d7ac23db791ec436b9f3a5",
+        "70c33edbf4226153506e937d578f1165a98b968ba6278a6aed4ab4523fd9c519",
         "libzvec_c_api.so",
+    ),
+    "linux-musl-x64": (
+        "zvec-sdk-linux-musl-amd64.tar.gz",
+        "fe29ff3d4c7d6ee1a71408decfc07661bcfde8eaccc22f9126e4387c06529fdd",
+        "libzvec_c_api.so",
+    ),
+    "linux-musl-arm64": (
+        "zvec-sdk-linux-musl-arm64.tar.gz",
+        "8343032520068fded1117cb531716041adf1e40378e274a0db299b814b47f184",
+        "libzvec_c_api.so",
+    ),
+    "osx-x64": (
+        "zvec-sdk-osx-amd64.tar.gz",
+        "7588311f544663babf14200bd95521e32474099d6d58ad88226c651d34a5d39f",
+        "libzvec_c_api.dylib",
     ),
     "osx-arm64": (
         "zvec-sdk-osx-arm64.tar.gz",
-        "583d0cd6a0eca3336121b5d134edc5cdefaf169ac015da35fb0f167df7a52697",
+        "c2ebce22a65a4abe11b8e4003d746bfa88e4ba5f3f94b8f5675dea3c5e4482f8",
         "libzvec_c_api.dylib",
     ),
 }
@@ -55,6 +78,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def current_rid():
     system = {"Windows": "win", "Linux": "linux", "Darwin": "osx"}[platform.system()]
+    # Alpine and other musl distros report no glibc
+    if system == "linux" and platform.libc_ver()[0] != "glibc":
+        system = "linux-musl"
     machine = platform.machine().lower()
     arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
     return system + "-" + arch

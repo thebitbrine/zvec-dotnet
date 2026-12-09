@@ -1,16 +1,15 @@
 <Project>
   <!-- Copy this machine's native library next to every build output so tests and
        samples run straight from the repo (get it with native/fetch-native.py).
-       Package consumers don't go through this: NuGet resolves runtimes/<rid>/native. -->
+       Package consumers don't go through this: NuGet resolves runtimes/<rid>/native.
+       RuntimeIdentifier is the build machine's own RID (win-x64, linux-musl-arm64, ...),
+       which is exactly the runtimes/ folder name. -->
   <PropertyGroup>
-    <ZvecOs Condition="$([MSBuild]::IsOSPlatform('Windows'))">win</ZvecOs>
-    <ZvecOs Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux</ZvecOs>
-    <ZvecOs Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx</ZvecOs>
-    <ZvecArch>$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</ZvecArch>
+    <ZvecRid>$([System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier)</ZvecRid>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)runtimes\$(ZvecOs)-$(ZvecArch)\native\*"
+    <None Include="$(MSBuildThisFileDirectory)runtimes\$(ZvecRid)\native\*"
           CopyToOutputDirectory="PreserveNewest"
           Link="%(Filename)%(Extension)"
           Visible="false" />
