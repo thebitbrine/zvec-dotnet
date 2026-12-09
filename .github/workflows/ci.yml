@@ -19,12 +19,16 @@ jobs:
         include:
           - os: windows-latest
             rid: win-x64
+          - os: windows-11-arm
+            rid: win-arm64
           - os: ubuntu-latest
             rid: linux-x64
           - os: ubuntu-24.04-arm
             rid: linux-arm64
           - os: macos-latest
             rid: osx-arm64
+          - os: macos-15-intel
+            rid: osx-x64
 
     name: test (${{ matrix.rid }})
     runs-on: ${{ matrix.os }}
@@ -56,8 +60,41 @@ jobs:
       - name: Run sample
         run: dotnet run --configuration Release --no-build --project samples/BasicSearch
 
+  # Alpine (musl) runs inside the official .NET SDK image via plain docker run:
+  # GitHub's JavaScript actions can't run inside Alpine containers on arm64, so the
+  # checkout and fetch happen on the host and only build/test go into the container.
+  test-musl:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-musl-x64
+          - os: ubuntu-24.04-arm
+            rid: linux-musl-arm64
+
+    name: test (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch native library
+        run: python3 native/fetch-native.py ${{ matrix.rid }}
+
+      - name: Build, test and run sample on Alpine
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0-alpine sh -c '
+            set -e
+            dotnet --info | grep -E "RID|OS Name"
+            dotnet build --configuration Release
+            dotnet test --configuration Release --no-build --verbosity minimal --filter "FullyQualifiedName!~LargeScale"
+            dotnet run --configuration Release --no-build --project samples/BasicSearch
+          '
+
   pack:
-    needs: test
+    needs: [test, test-musl]
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

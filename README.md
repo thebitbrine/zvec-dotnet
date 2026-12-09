@@ -118,7 +118,7 @@ schema.AddText("notes", filters: new[] { "lowercase", "stemmer" },
     extraParams: "{\"stemmer_lang\":\"english\"}");
 ```
 
-Tokenizers: `standard`, `ngram`, `jieba`, `whitespace`. Filters: `lowercase`, `ascii_folding`, `stemmer`.
+Tokenizers: `standard`, `ngram`, `jieba`, `whitespace`. Filters: `code` (splits code identifiers like `getUserName` or `user_id`), `lowercase`, `ascii_folding`, `stemmer`.
 
 An existing string column can get an index later with `collection.CreateFtsIndex("body")`. Rows already in the collection are indexed too.
 
@@ -169,7 +169,7 @@ collection.CreateHnswIndex("embedding",
     efConstruction: 400,                    // build exploration factor
     quantization: QuantizationType.Int8);   // reduced memory
 
-// search-time exploration factor (zvec default 40)
+// search-time exploration factor (zvec default 300)
 using var query = VectorQuery.For("embedding", queryVec, topK: 10).WithEf(200);
 
 collection.CreateIndex("embedding", IndexType.Flat, MetricType.L2);

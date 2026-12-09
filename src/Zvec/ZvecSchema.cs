@@ -142,7 +142,7 @@ public class ZvecSchema
     /// </summary>
     /// <param name="name">Field name.</param>
     /// <param name="tokenizerName">"standard", "ngram", "jieba" or "whitespace".</param>
-    /// <param name="filters">Token filters: "lowercase", "ascii_folding", "stemmer".</param>
+    /// <param name="filters">Token filters: "code", "lowercase", "ascii_folding", "stemmer".</param>
     /// <param name="extraParams">JSON object with tokenizer/filter settings, e.g.
     /// {"ngram_min":2,"ngram_max":3} or {"stemmer_lang":"english"}.</param>
     /// <param name="nullable">Allow documents without this field.</param>

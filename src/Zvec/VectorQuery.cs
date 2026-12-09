@@ -75,7 +75,7 @@ public class VectorQuery : IDisposable
     }
 
     /// <summary>
-    /// Set the HNSW search-time exploration factor (zvec default: 40). Higher = better
+    /// Set the HNSW search-time exploration factor (zvec default: 300 since v0.9.0, 40 before). Higher = better
     /// recall, slower queries. Only applies to HNSW-indexed fields.
     /// </summary>
     public VectorQuery WithEf(int ef)
