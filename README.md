@@ -4,12 +4,12 @@
 
 .NET bindings for [Zvec](https://github.com/alibaba/zvec), Alibaba's embedded vector database. In-process vector search, full-text search and hybrid search with disk persistence and no server to run.
 
-Wraps the Zvec C API (`c_api.h`) via P/Invoke. Targets .NET 8.0+. Package version tracks the upstream Zvec release it ships (0.8.1 = Zvec v0.8.1).
+Wraps the Zvec C API (`c_api.h`) via P/Invoke. Targets .NET 8.0+. Package version tracks the upstream Zvec release it ships (0.9.0 = Zvec v0.9.0).
 
 ## Installation
 
 ```
-dotnet add package Zvec --version 0.8.1
+dotnet add package Zvec --version 0.9.0
 ```
 
 Packages on nuget.org: [Zvec](https://www.nuget.org/packages/Zvec) (the API, this is the one you reference) and [Zvec.Native](https://www.nuget.org/packages/Zvec.Native) (native libraries, pulled in automatically).
@@ -19,22 +19,23 @@ Native libraries come along through the `Zvec.Native` dependency for:
 | RID | Notes |
 |-----|-------|
 | `win-x64` | |
+| `win-arm64` | |
 | `linux-x64` | glibc 2.27+ |
 | `linux-arm64` | glibc 2.27+ |
-| `osx-arm64` | |
+| `linux-musl-x64` | Alpine |
+| `linux-musl-arm64` | Alpine |
+| `osx-x64` | Intel Mac |
+| `osx-arm64` | Apple Silicon |
 
-They are the unmodified prebuilt libraries from the upstream Zvec release. Not included: Alpine/musl Linux, Intel Macs and Windows on ARM. Upstream builds those too, they're just not packed or tested here yet.
+They are the unmodified prebuilt libraries from the upstream Zvec release, and CI runs the full test suite on every one of them. Not included: Android and iOS. Upstream builds those too, but .NET mobile apps need their own native packaging, which this package doesn't do yet.
 
-## What's new in 0.8.1
+## What's new in 0.9.0
 
-- Built on Zvec v0.8.1 (was v0.5.1)
-- Hybrid search: keyword sub-queries next to vector sub-queries in one `MultiQuery`
-- Full-text fields with tokenizer options, and full-text indexes on existing columns
-- Grouped search (`GroupByQuery`), full scan (`Scan`), `DeleteByFilter`, `GetStats`, read-only open, search-time `ef`
-- Linux arm64 support
-- `Zvec.Native` is now published, so `Zvec` restores from nuget.org on its own. 0.5.0 depended on a `Zvec.Native` that was never pushed
+- Built on Zvec v0.9.0 (was v0.8.1): faster filtered search and read-only queries, lower index build memory, a `code` token filter for identifiers
+- New platforms: Windows on ARM, Intel Macs, Alpine (x64 and arm64)
+- No API changes. Two upstream behaviour changes, see [Upgrading from 0.8.x](#upgrading-from-08x)
 
-If you're coming from 0.5.x, read [Upgrading from 0.5.x](#upgrading-from-05x): full-text indexes need a one-time rebuild.
+Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 
@@ -335,6 +336,13 @@ long? GetInt64(string field)
 double? GetDouble(string field)
 float[]? GetVector(string field)
 ```
+
+## Upgrading from 0.8.x
+
+No API changes, and collections written by 0.8.1 open and work as they are. Two things changed in Zvec itself:
+
+- The default HNSW search `ef` went from 40 to 300. Recall goes up, queries get slower. To keep the old speed, set it per query: `VectorQuery.For(...).WithEf(40)`.
+- Full-text indexes that use the `jieba` tokenizer should be rebuilt (`DropIndex` + `CreateFtsIndex`), because whitespace handling changed. Other tokenizers are not affected.
 
 ## Upgrading from 0.5.x
 
