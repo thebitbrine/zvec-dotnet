@@ -143,7 +143,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      id-token: write
 
     steps:
       - name: Setup .NET
@@ -157,14 +157,38 @@ jobs:
           name: nuget-packages
           path: nupkg
 
+      # No stored key: nuget.org trusts this repo + this file name (ci.yml) and hands out
+      # a key that lives one hour. Renaming this file breaks publishing until the policy
+      # on nuget.org is changed too.
+      - name: Log in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: TheBitBrine
+
       # Zvec depends on Zvec.Native, so that one goes first
       - name: Push to nuget.org
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           dotnet nuget push "nupkg/Zvec.Native.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
           dotnet nuget push "nupkg/Zvec.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+  # Separate from publish so the release action never runs in a job that can log in to nuget.org
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: nupkg
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
@@ -173,3 +197,36 @@ jobs:
           files: |
             nupkg/*.nupkg
             nupkg/*.snupkg
+
+  # Only on manual runs: checks the nuget.org login without releasing anything.
+  # Pushes the packages of the latest release again. nuget.org checks the key and its
+  # rights before it answers "already exists", so that answer means a real push would get in.
+  login-check:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download packages of the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.nupkg' --dir nupkg
+
+      - name: Log in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: TheBitBrine
+
+      - name: Push again, expect "already exists"
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          for PACKAGE in nupkg/*.nupkg; do
+            OUTPUT=$(dotnet nuget push "$PACKAGE" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json 2>&1) || true
+            echo "$OUTPUT"
+            grep -q "already exists and cannot be modified" <<< "$OUTPUT"
+          done
